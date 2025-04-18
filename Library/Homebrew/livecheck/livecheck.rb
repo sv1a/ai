@@ -143,6 +143,7 @@ module Homebrew
         json:                        T::Boolean,
         newer_only:                  T::Boolean,
         extract_plist:               T::Boolean,
+        skip_no_autobump:            T::Boolean,
         debug:                       T::Boolean,
         quiet:                       T::Boolean,
         verbose:                     T::Boolean,
@@ -151,7 +152,7 @@ module Homebrew
     def self.run_checks(
       formulae_and_casks_to_check,
       full_name: false, handle_name_conflict: false, check_resources: false, json: false, newer_only: false,
-      extract_plist: false, debug: false, quiet: false, verbose: false
+      extract_plist: false, skip_no_autobump: false, debug: false, quiet: false, verbose: false
     )
       load_other_tap_strategies(formulae_and_casks_to_check)
 
@@ -225,16 +226,18 @@ module Homebrew
           skip_info = SkipConditions.referenced_skip_information(
             referenced_formula_or_cask,
             name,
-            full_name:     use_full_name,
+            full_name:        use_full_name,
             verbose:,
+            skip_no_autobump:,
             extract_plist:,
           )
         end
 
         skip_info ||= SkipConditions.skip_information(
           formula_or_cask,
-          full_name:     use_full_name,
+          full_name:        use_full_name,
           verbose:,
+          skip_no_autobump:,
           extract_plist:,
         )
         if skip_info.present?

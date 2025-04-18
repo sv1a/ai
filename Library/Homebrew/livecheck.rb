@@ -25,6 +25,9 @@ class Livecheck
   sig { returns(T.nilable(String)) }
   attr_reader :skip_msg
 
+  sig { returns(T.nilable(String)) }
+  attr_reader :no_autobump_msg
+
   # A block used by strategies to identify version information.
   sig { returns(T.nilable(Proc)) }
   attr_reader :strategy_block
@@ -38,6 +41,8 @@ class Livecheck
     @regex = T.let(nil, T.nilable(Regexp))
     @skip = T.let(false, T::Boolean)
     @skip_msg = T.let(nil, T.nilable(String))
+    @no_autobump = T.let(false, T::Boolean)
+    @no_autobump_msg = T.let(nil, T.nilable(String))
     @strategy = T.let(nil, T.nilable(Symbol))
     @strategy_block = T.let(nil, T.nilable(Proc))
     @throttle = T.let(nil, T.nilable(Integer))
@@ -122,6 +127,23 @@ class Livecheck
     @skip
   end
 
+  # Sets the `@no_autobump` instance variable to `true` ans sets the `@no_autobump_msg`
+  # instance variable. `@no_autobump` is used instead to indicate that the formula/cask
+  # should not be automatically bumped and the `no_autobump_msg` very briefly describes why
+  # it is not in autobump list (e.g. "url has to be updated manually")
+  sig { params(because: String).returns(T::Boolean) }
+  def no_autobump(because:)
+    @no_autobump_msg = because
+
+    @no_autobump = true
+  end
+
+  # Should formula/cask be removed from autobump list?
+  sig { returns(T::Boolean) }
+  def no_autobump?
+    @no_autobump
+  end
+
   # Sets the `@strategy` instance variable to the provided `Symbol` or returns
   # the `@strategy` instance variable when no argument is provided. The strategy
   # symbols use snake case (e.g. `:page_match`) and correspond to the strategy
@@ -203,15 +225,17 @@ class Livecheck
   sig { returns(T::Hash[String, T.untyped]) }
   def to_hash
     {
-      "options"  => @options.to_hash,
-      "cask"     => @referenced_cask_name,
-      "formula"  => @referenced_formula_name,
-      "regex"    => @regex,
-      "skip"     => @skip,
-      "skip_msg" => @skip_msg,
-      "strategy" => @strategy,
-      "throttle" => @throttle,
-      "url"      => @url,
+      "options"         => @options.to_hash,
+      "cask"            => @referenced_cask_name,
+      "formula"         => @referenced_formula_name,
+      "regex"           => @regex,
+      "skip"            => @skip,
+      "skip_msg"        => @skip_msg,
+      "no_autobump"     => @no_autobump,
+      "no_autobump_msg" => @no_autobump_msg,
+      "strategy"        => @strategy,
+      "throttle"        => @throttle,
+      "url"             => @url,
     }
   end
 end
