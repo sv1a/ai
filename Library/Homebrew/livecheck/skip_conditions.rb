@@ -50,6 +50,28 @@ module Homebrew
 
       sig {
         params(
+          package:            T.any(Formula, Cask::Cask),
+          _livecheck_defined: T::Boolean,
+          full_name:          T::Boolean,
+          verbose:            T::Boolean,
+          skip_no_autobump:   T::Boolean,
+        ).returns(T::Hash[Symbol, T.untyped])
+      }
+      private_class_method def self.no_autobump_packages(
+        package,
+        _livecheck_defined,
+        full_name: false,
+        verbose: false,
+        skip_no_autobump: false
+      )
+        skip_message = [package.livecheck.no_autobump_msg] if package.livecheck.no_autobump_msg.present?
+        return {} if !skip_no_autobump || skip_message.blank?
+
+        Livecheck.status_hash(package, "not_autobumped", skip_message, full_name:, verbose:)
+      end
+
+      sig {
+        params(
           formula:            Formula,
           _livecheck_defined: T::Boolean,
           full_name:          T::Boolean,
@@ -200,6 +222,7 @@ module Homebrew
         :formula_deprecated,
         :formula_disabled,
         :formula_versioned,
+        :no_autobump_packages,
       ].freeze, T::Array[Symbol])
       private_constant :FORMULA_CHECKS
 
@@ -211,6 +234,7 @@ module Homebrew
         :cask_extract_plist,
         :cask_version_latest,
         :cask_url_unversioned,
+        :no_autobump_packages,
       ].freeze, T::Array[Symbol])
       private_constant :CASK_CHECKS
 
@@ -228,10 +252,17 @@ module Homebrew
           package_or_resource: T.any(Formula, Cask::Cask, Resource),
           full_name:           T::Boolean,
           verbose:             T::Boolean,
+          skip_no_autobump:    T::Boolean,
           extract_plist:       T::Boolean,
         ).returns(T::Hash[Symbol, T.untyped])
       }
-      def self.skip_information(package_or_resource, full_name: false, verbose: false, extract_plist: true)
+      def self.skip_information(
+        package_or_resource,
+        full_name: false,
+        verbose: false,
+        skip_no_autobump: false,
+        extract_plist: true
+      )
         livecheck_defined = package_or_resource.livecheck_defined?
 
         checks = case package_or_resource
@@ -247,6 +278,15 @@ module Homebrew
           skip_hash = case method_name
           when :cask_extract_plist
             send(method_name, package_or_resource, livecheck_defined, full_name:, verbose:, extract_plist:)
+          when :no_autobump_packages
+            send(
+              method_name,
+              package_or_resource,
+              livecheck_defined,
+              full_name:,
+              verbose:,
+              skip_no_autobump:,
+            )
           else
             send(method_name, package_or_resource, livecheck_defined, full_name:, verbose:)
           end
@@ -266,6 +306,7 @@ module Homebrew
           original_package_or_resource_name: String,
           full_name:                         T::Boolean,
           verbose:                           T::Boolean,
+          skip_no_autobump:                  T::Boolean,
           extract_plist:                     T::Boolean,
         ).returns(T.nilable(T::Hash[Symbol, T.untyped]))
       }
@@ -274,12 +315,14 @@ module Homebrew
         original_package_or_resource_name,
         full_name: false,
         verbose: false,
+        skip_no_autobump: false,
         extract_plist: true
       )
         skip_info = SkipConditions.skip_information(
           livecheck_package_or_resource,
           full_name:,
           verbose:,
+          skip_no_autobump:,
           extract_plist:,
         )
         return if skip_info.blank?
@@ -294,9 +337,14 @@ module Homebrew
           :resource
         end
 
-        if skip_info[:status] != "error" &&
-           !(skip_info[:status] == "skipped" && livecheck_package_or_resource.livecheck.skip?)
-          error_msg_end = if skip_info[:status] == "skipped"
+        is_skipped = if skip_info[:status] == "skipped"
+          livecheck_package_or_resource.livecheck.skip?
+        elsif skip_info[:status] == "not_autobumped"
+          skip_no_autobump && livecheck_package_or_resource.livecheck.no_autobump?
+        end
+
+        if skip_info[:status] != "error" && !is_skipped
+          error_msg_end = if ["skipped", "not_autobumped"].include?(skip_info[:status])
             "automatically skipped"
           else
             "skipped as #{skip_info[:status]}"

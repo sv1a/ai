@@ -69,6 +69,15 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
           skip "Not maintained"
         end
       end,
+      no_autobump:         formula("test_no_autobump") do
+        desc "Skipped test formula"
+        homepage "https://brew.sh"
+        url "https://brew.sh/test-0.0.1.tgz"
+
+        livecheck do
+          no_autobump because: "Foo"
+        end
+      end,
       versioned:           formula("test@0.0.1") do
         desc "Versioned test formula"
         homepage "https://brew.sh"
@@ -168,6 +177,18 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
           skip "Not maintained"
         end
       end,
+      no_autobump:       Cask::Cask.new("test_no_autobump") do
+        version "0.0.1"
+
+        url "https://brew.sh/test-0.0.1.tgz"
+        name "Test Skip"
+        desc "Skipped test cask"
+        homepage "https://brew.sh"
+
+        livecheck do
+          no_autobump because: "Foo"
+        end
+      end,
     }
   end
 
@@ -243,6 +264,14 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
             livecheck_defined: true,
           },
         },
+        no_autobump:         {
+          formula:  "test_no_autobump",
+          status:   "not_autobumped",
+          messages: ["Foo"],
+          meta:     {
+            livecheck_defined: true,
+          },
+        },
       },
       cask:    {
         deprecated:        {
@@ -292,6 +321,14 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
           cask:     "test_skip_with_message",
           status:   "skipped",
           messages: ["Not maintained"],
+          meta:     {
+            livecheck_defined: true,
+          },
+        },
+        no_autobump:       {
+          cask:     "test_no_autobump",
+          status:   "not_autobumped",
+          messages: ["Foo"],
           meta:     {
             livecheck_defined: true,
           },
@@ -360,6 +397,17 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
       end
     end
 
+    context "when a formula has a `livecheck` block containing `no_autobump`" do
+      it "doesn't skip if `skip_no_autobump` is not set" do
+        expect(skip_conditions.skip_information(formulae[:no_autobump])).to eq({})
+      end
+
+      it "skip if `skip_no_autobump` is set" do
+        expect(skip_conditions.skip_information(formulae[:no_autobump], skip_no_autobump: true))
+          .to eq(status_hashes[:formula][:no_autobump])
+      end
+    end
+
     context "when a cask without a `livecheck` block is deprecated" do
       it "skips" do
         expect(skip_conditions.skip_information(casks[:deprecated]))
@@ -402,6 +450,17 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
 
         expect(skip_conditions.skip_information(casks[:skip_with_message]))
           .to eq(status_hashes[:cask][:skip_with_message])
+      end
+    end
+
+    context "when a cask has a `livecheck` block containing `no_autobump`" do
+      it "doesn't skip if `skip_no_autobump` is not set" do
+        expect(skip_conditions.skip_information(casks[:no_autobump])).to eq({})
+      end
+
+      it "skip if `skip_no_autobump` is set" do
+        expect(skip_conditions.skip_information(casks[:no_autobump], skip_no_autobump: true))
+          .to eq(status_hashes[:cask][:no_autobump])
       end
     end
 
@@ -476,6 +535,20 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
       end
     end
 
+    context "when a formula has a `livecheck` block containing `no_autobump`" do
+      it "doesn't skip if `skip_no_autobump` is not set" do
+        expect(skip_conditions.referenced_skip_information(formulae[:no_autobump], original_name)).to be_nil
+      end
+
+      it "skip if `skip_no_autobump` is set" do
+        expect(skip_conditions.referenced_skip_information(
+                 formulae[:no_autobump],
+                 original_name,
+                 skip_no_autobump: true,
+               )).to eq(status_hashes[:formula][:no_autobump].merge({ formula: original_name }))
+      end
+    end
+
     context "when a cask without a `livecheck` block is deprecated" do
       it "errors" do
         expect { skip_conditions.referenced_skip_information(casks[:deprecated], original_name) }
@@ -520,6 +593,20 @@ RSpec.describe Homebrew::Livecheck::SkipConditions do
 
         expect(skip_conditions.referenced_skip_information(casks[:skip_with_message], original_name))
           .to eq(status_hashes[:cask][:skip_with_message].merge({ cask: original_name }))
+      end
+    end
+
+    context "when a cask has a `livecheck` block containing `no_autobump`" do
+      it "doesn't skip if `skip_no_autobump` is not set" do
+        expect(skip_conditions.referenced_skip_information(casks[:no_autobump], original_name)).to be_nil
+      end
+
+      it "skip if `skip_no_autobump` is set" do
+        expect(skip_conditions.referenced_skip_information(
+                 casks[:no_autobump],
+                 original_name,
+                 skip_no_autobump: true,
+               )).to eq(status_hashes[:cask][:no_autobump].merge({ cask: original_name }))
       end
     end
 

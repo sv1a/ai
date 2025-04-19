@@ -98,6 +98,23 @@ RSpec.describe Livecheck do
     end
   end
 
+  describe "#no_autobump" do
+    it "sets @no_autobump to true and @no_autobump_msg to the provided String" do
+      expect(livecheck_f.no_autobump(because: "foo")).to be true
+      expect(livecheck_f.instance_variable_get(:@no_autobump)).to be true
+      expect(livecheck_f.instance_variable_get(:@no_autobump_msg)).to eq("foo")
+    end
+  end
+
+  describe "#no_autobump?" do
+    it "returns the value of @no_autobump" do
+      expect(livecheck_f.no_autobump?).to be false
+
+      livecheck_f.no_autobump(because: "foo")
+      expect(livecheck_f.no_autobump?).to be true
+    end
+  end
+
   describe "#strategy" do
     block = proc { |page, regex| page.scan(regex).map { |match| match[0].tr("_", ".") } }
 
@@ -284,15 +301,17 @@ RSpec.describe Livecheck do
     it "returns a Hash of all instance variables" do
       expect(livecheck_f.to_hash).to eq(
         {
-          "options"  => Homebrew::Livecheck::Options.new.to_hash,
-          "cask"     => nil,
-          "formula"  => nil,
-          "regex"    => nil,
-          "skip"     => false,
-          "skip_msg" => nil,
-          "strategy" => nil,
-          "throttle" => nil,
-          "url"      => nil,
+          "options"         => Homebrew::Livecheck::Options.new.to_hash,
+          "cask"            => nil,
+          "formula"         => nil,
+          "regex"           => nil,
+          "skip"            => false,
+          "skip_msg"        => nil,
+          "no_autobump"     => false,
+          "no_autobump_msg" => nil,
+          "strategy"        => nil,
+          "throttle"        => nil,
+          "url"             => nil,
         },
       )
     end

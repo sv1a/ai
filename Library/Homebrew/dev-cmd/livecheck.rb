@@ -38,13 +38,16 @@ module Homebrew
                description: "Only check casks."
         switch "--extract-plist",
                description: "Enable checking multiple casks with ExtractPlist strategy."
-        switch "--autobump",
-               description: "Include packages that are autobumped by BrewTestBot. By default these are skipped."
+        switch "--skip-autobump",
+               description: "Exclude packages that are autobumped. By default all packages are included."
+        switch "--skip-no-autobump",
+               description: "Skip livecheck if a package has `no_autobump` field in `livecheck` block."
 
         conflicts "--debug", "--json"
         conflicts "--tap=", "--eval-all", "--installed"
         conflicts "--cask", "--formula"
         conflicts "--formula", "--extract-plist"
+        conflicts "--skip-autobump", "--skip-no-autobump"
 
         named_args [:formula, :cask], without_api: true
       end
@@ -93,20 +96,14 @@ module Homebrew
         end
 
         skipped_autobump = T.let(false, T::Boolean)
-        if skip_autobump?
-          autobump_lists = {}
+        if args.skip_autobump?
 
           formulae_and_casks_to_check = formulae_and_casks_to_check.reject do |formula_or_cask|
             tap = formula_or_cask.tap
             next false if tap.nil?
 
-            autobump_lists[tap] ||= begin
-              autobump_path = tap.path/".github/autobump.txt"
-              autobump_path.exist? ? autobump_path.readlines.map(&:strip) : []
-            end
-
             name = formula_or_cask.respond_to?(:token) ? formula_or_cask.token : formula_or_cask.name
-            next unless autobump_lists[tap].include?(name)
+            next if !formula_or_cask.livecheck_defined? || formula_or_cask.livecheck.no_autobump_msg.empty?
 
             odebug "Skipping #{name} as it is autobumped in #{tap}."
             skipped_autobump = true
@@ -128,6 +125,7 @@ module Homebrew
           check_resources:      args.resources?,
           newer_only:           args.newer_only?,
           extract_plist:        args.extract_plist?,
+          skip_no_autobump:     args.skip_no_autobump?,
           quiet:                args.quiet?,
           debug:                args.debug?,
           verbose:              args.verbose?,
@@ -141,11 +139,6 @@ module Homebrew
       sig { returns(String) }
       def watchlist_path
         @watchlist_path ||= T.let(File.expand_path(Homebrew::EnvConfig.livecheck_watchlist), T.nilable(String))
-      end
-
-      sig { returns(T::Boolean) }
-      def skip_autobump?
-        !(args.autobump? || Homebrew::EnvConfig.livecheck_autobump?)
       end
     end
   end
